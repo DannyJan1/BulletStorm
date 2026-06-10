@@ -4,23 +4,22 @@ import com.almasb.fxgl.app.GameApplication;
 import com.almasb.fxgl.app.GameSettings;
 import static com.almasb.fxgl.dsl.FXGL.*;
 import com.almasb.fxgl.entity.Entity;
-import dannyundjan.bulletstorm.Enemies;
 import javafx.scene.input.KeyCode;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
 import java.util.Map;
 
 public class MainSettings extends GameApplication {
 
-    // Definition der Typen für Kollisionen und KI
     public enum Type {
         PLAYER, ZOMBIE
     }
 
     private Entity player;
     private Enemies enemiesManager;
+    private UI uiManager; 
 
-    // Getter-Methode für die Enemies-Klasse
     public Entity getPlayer() {
         return player;
     }
@@ -62,22 +61,30 @@ public class MainSettings extends GameApplication {
 
     @Override
     protected void initGame() {
-        // Spieler erstellen mit dem korrekten Typ PLAYER und Kollisionsbox (.viewWithBBox)
+        // Spieler erstellen
         player = entityBuilder()
                 .type(Type.PLAYER)
-                .at(1920 / 2.0 - 12.5, 1080 / 2.0 - 12.5) // Startet genau in der Bildschirmmitte
+                .at(1920 / 2.0 - 12.5, 1080 / 2.0 - 12.5)
                 .viewWithBBox(new Rectangle(25, 25, Color.BLUE))
                 .collidable()
                 .buildAndAttach();
 
-        // Hier wird der Zombie-Manager korrekt gestartet
+        // Zombie-Manager starten
         enemiesManager = new Enemies(this);
         enemiesManager.startSpawner();
+        
+        // UI-Manager instanziieren
+        uiManager = new UI();
+        
+        // BEHEBUNG: Warte 0.1 Sekunden, damit FXGL die Spielwelt zuerst zeichnet.
+        // Dadurch liegt die UI danach garantiert "über" den Zombies und dem Hintergrund.
+        runOnce(() -> {
+            uiManager.initUI();
+        }, Duration.seconds(0.1));
     }
 
     @Override
     protected void initPhysics() {
-        // Wenn ein Zombie den Spieler berührt, verschwindet er
         onCollisionBegin(Type.PLAYER, Type.ZOMBIE, (p, zombie) -> {
             zombie.removeFromWorld();
         });
@@ -85,9 +92,12 @@ public class MainSettings extends GameApplication {
 
     @Override
     protected void onUpdate(double tpf) {
-        // Ruft die Bewegung der Zombies in deiner Enemies-Klasse auf
         if (enemiesManager != null) {
             enemiesManager.updateMovement();
+            
+            if (uiManager != null) {
+                uiManager.updateUI(enemiesManager.getAktuelleWelle(), enemiesManager.getLebendeZombiesAnzahl());
+            }
         }
     }
 
