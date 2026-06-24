@@ -11,11 +11,6 @@ import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 import java.util.Map;
 
-/**
- * =========================================================================
- * [MAINSETTINGS - DER ZENTRALE DREH- UND ANGELPUNKT EURER ENGINE]
- * =========================================================================
- */
 public class MainSettings extends GameApplication {
 
     public enum Type {
@@ -26,7 +21,12 @@ public class MainSettings extends GameApplication {
     private Enemies enemiesManager;
     private UI uiManager; 
     
-    // Verhindert, dass das Hauptmenü beim In-Game-Reset ungewollt aufploppt
+    private CurrencyManager currencyManager;
+    private UpgradeSystem upgradeSystem;
+    
+    private boolean shopOffen = false;
+    private ShopMenu aktuellerShop;
+
     private boolean istErsterStart = true;
 
     public Entity getPlayer() {
@@ -37,6 +37,10 @@ public class MainSettings extends GameApplication {
         return enemiesManager;
     }
 
+    public void setShopOffen(boolean offen) {
+        this.shopOffen = offen;
+    }
+
     @Override
     protected void initSettings(GameSettings settings) {
         settings.setWidth(1920);
@@ -45,8 +49,6 @@ public class MainSettings extends GameApplication {
         settings.setVersion("0.1");
         settings.setFullScreenAllowed(true);
         settings.setFullScreenFromStart(true);
-        
-        // FXGL-eigene Menüs ausschalten
         settings.setMainMenuEnabled(false); 
         settings.setGameMenuEnabled(false);
     }
@@ -55,31 +57,41 @@ public class MainSettings extends GameApplication {
     protected void initInput() {
         double speed = 5.0;
 
-        // Bewegung des Spielers
-        onKey(KeyCode.D, () -> {
-            if (player != null && player.isActive()) player.translateX(speed);
-        });
-        onKey(KeyCode.A, () -> {
-            if (player != null && player.isActive()) player.translateX(-speed);
-        });
-        onKey(KeyCode.W, () -> {
-            if (player != null && player.isActive()) player.translateY(-speed);
-        });
-        onKey(KeyCode.S, () -> {
-            if (player != null && player.isActive()) player.translateY(speed);
-        });
+        onKey(KeyCode.D, () -> { if (player != null && player.isActive()) player.translateX(speed); });
+        onKey(KeyCode.A, () -> { if (player != null && player.isActive()) player.translateX(-speed); });
+        onKey(KeyCode.W, () -> { if (player != null && player.isActive()) player.translateY(-speed); });
+        onKey(KeyCode.S, () -> { if (player != null && player.isActive()) player.translateY(speed); });
 
-        // Schießen über die linke Maustaste
         onBtnDown(MouseButton.PRIMARY, () -> {
             if (player != null && player.isActive() && player.hasComponent(AttackComponent.class)) {
                 player.getComponent(AttackComponent.class).shoot();
             }
         });
 
-        // ESC-Taste öffnet euer Hauptmenü
         onKeyDown(KeyCode.ESCAPE, () -> {
             MainMenu hauptMenue = new MainMenu();
             hauptMenue.anzeigen();
+        });
+
+        onKeyDown(KeyCode.E, () -> {
+            if (currencyManager != null && upgradeSystem != null) {
+                if (!shopOffen) {
+                    shopOffen = true;
+                    aktuellerShop = new ShopMenu(this, currencyManager, upgradeSystem);
+                    aktuellerShop.anzeigen();
+                } else {
+                    if (aktuellerShop != null) {
+                        aktuellerShop.schliessen();
+                    }
+                }
+            }
+        });
+
+        onKeyDown(KeyCode.Q, () -> {
+            if (upgradeSystem != null && currencyManager != null) {
+                InventoryMenu inv = new InventoryMenu(upgradeSystem, currencyManager);
+                inv.anzeigen();
+            }
         });
     }
 
@@ -90,23 +102,23 @@ public class MainSettings extends GameApplication {
 
     @Override
     protected void initGame() {
-        // Spieler erstellen mit Übergabe der MainSettings an die HealthComponent
+        currencyManager = new CurrencyManager();
+        upgradeSystem = new UpgradeSystem();
+
         player = entityBuilder()
                 .type(Type.PLAYER)
                 .at(1920 / 2.0 - 25, 1080 / 2.0 - 25)
                 .viewWithBBox(new Rectangle(50, 50, Color.BLUE))
                 .collidable()
                 .with(new AttackComponent())
-                .with(new HealthComponent(this)) // ANGEPASST
+                .with(new HealthComponent(this))
                 .buildAndAttach();
 
-        // Manager initialisieren
         enemiesManager = new Enemies(this);
         enemiesManager.startSpawner();
         
         uiManager = new UI();
         
-        // UI leicht verzögert laden
         runOnce(() -> {
             if (uiManager != null) uiManager.initUI();
         }, Duration.seconds(0.1));
@@ -118,17 +130,14 @@ public class MainSettings extends GameApplication {
         }
     }
 
-    public void spielZuruecksetzen() { // Behebt den Fehler aus ehemals image_dd649e.png
-        // 1. Alle Zombies und Kugeln löschen
+    public void spielZuruecksetzen() {
         getGameWorld().getEntitiesByType(Type.ZOMBIE).forEach(Entity::removeFromWorld);
         getGameWorld().getEntitiesByType(Type.BULLET).forEach(Entity::removeFromWorld);
 
-        // 2. Den Enemies-Manager komplett zurücksetzen
-        if (enemiesManager != null) {
-            enemiesManager.reset();
-        }
+        if (currencyManager != null) currencyManager.reset();
+        if (upgradeSystem != null) upgradeSystem.reset();
+        if (enemiesManager != null) enemiesManager.reset();
 
-        // 3. Spieler neu erstellen, falls er gelöscht wurde, oder Werte resetten
         if (player == null || !player.isActive()) {
             player = entityBuilder()
                     .type(Type.PLAYER)
@@ -141,7 +150,7 @@ public class MainSettings extends GameApplication {
         } else {
             player.setPosition(1920 / 2.0 - 25, 1080 / 2.0 - 25);
             if (player.hasComponent(HealthComponent.class)) {
-                player.getComponent(HealthComponent.class).setLeben(3); // FIX: Nutzt jetzt setLeben
+                player.getComponent(HealthComponent.class).setLeben(3);
             }
         }
     }
@@ -155,19 +164,26 @@ public class MainSettings extends GameApplication {
         });
         
         onCollisionBegin(Type.BULLET, Type.ZOMBIE, (bullet, zombie) -> {
-            bullet.removeFromWorld(); 
+            if (upgradeSystem != null && !upgradeSystem.hatPiercing()) {
+                bullet.removeFromWorld();
+            }
             
             int aktuellesLeben = (Integer) zombie.getPropertyOptional("leben").orElse(1);
-            aktuellesLeben--; 
+            int schaden = (upgradeSystem != null) ? upgradeSystem.getWaffenSchaden() : 1;
+            aktuellesLeben -= schaden; 
             
             if (aktuellesLeben <= 0) {
                 zombie.removeFromWorld(); 
+                
+                if (Math.random() > 0.5 && currencyManager != null) {
+                    currencyManager.xpHinzufuegen(25); 
+                }
+                
                 if (enemiesManager != null) {
                     enemiesManager.zombieGetoetet();
                 }
             } else {
                 zombie.setProperty("leben", aktuellesLeben);
-                
                 zombie.getViewComponent().clearChildren();
                 zombie.getViewComponent().addChild(new Rectangle(40, 40, Color.DARKRED));
                 
@@ -183,8 +199,43 @@ public class MainSettings extends GameApplication {
     protected void onUpdate(double tpf) {
         if (enemiesManager != null) {
             enemiesManager.updateMovement();
-            if (uiManager != null) {
-                uiManager.updateUI(enemiesManager.getAktuelleWelle(), enemiesManager.getLebendeZombiesAnzahl());
+            
+            // 1. Spielerleben holen
+            int spielerLeben = 0;
+            if (player != null && player.isActive() && player.hasComponent(HealthComponent.class)) {
+                spielerLeben = player.getComponent(HealthComponent.class).getLeben();
+            }
+
+            // 2. Munitionsdaten aus der AttackComponent auslesen
+            int aktuelleSchuesse = 6;  // Fallback-Werte
+            int maxMunition = 6;
+            boolean amNachladen = false;
+            double nachladeFortschritt = 0.0;
+
+            if (player != null && player.isActive() && player.hasComponent(AttackComponent.class)) {
+                AttackComponent attack = player.getComponent(AttackComponent.class);
+                
+                // HIER BITTE DEINE ECHTEN VARIABLEN/METHODEN AUS AttackComponent.java EINTRAGEN:
+                // aktuelleSchuesse = attack.getAktuelleSchuesse();
+                // maxMunition = attack.getMaxMunition();
+                // amNachladen = attack.istAmNachladen();
+                // nachladeFortschritt = attack.getNachladeFortschritt();
+            }
+
+            // 3. Alle Daten gesammelt an das UI übergeben
+            if (uiManager != null && currencyManager != null) {
+                uiManager.updateUI(
+                    enemiesManager.getAktuelleWelle(), 
+                    enemiesManager.getLebendeZombiesAnzahl(),
+                    spielerLeben,
+                    aktuelleSchuesse,
+                    maxMunition,
+                    amNachladen,
+                    nachladeFortschritt,
+                    currencyManager.getAktuelleXP(),
+                    currencyManager.getBenoetigteXP(),
+                    currencyManager.getCredits()
+                );
             }
         }
     }

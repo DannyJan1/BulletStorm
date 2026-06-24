@@ -1,117 +1,128 @@
 package dannyundjan.bulletstorm;
 
-import static com.almasb.fxgl.dsl.FXGL.*;
+import com.almasb.fxgl.dsl.FXGL;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 
-/**
- * Verwaltet alle Bildschirmanzeigen, inklusive Leben, Wellen und der neuen Munitionsanzeige.
- */
 public class UI {
 
-    private Text txtWelle;
-    private Text txtZombies;
-    private Text txtLeben;
-    
-    // Neue Elemente für das Magazin
-    private Text txtMunition;
+    private Text wellenText;
+    private Text zombieText;
+    private Text lebenText; 
+    private Text munitionText;
     private Rectangle nachladeBalkenHintergrund;
-    private Rectangle nachladeBalkenFortschritt;
+    private Rectangle nachladeBalkenFuellung;
+    private Rectangle xpBalkenFuellung;
+    private Text creditsText;
 
     public void initUI() {
-        // 1. Wellen Text
-        txtWelle = new Text();
-        txtWelle.setFont(Font.font("Arial", 28));
-        txtWelle.setFill(Color.RED);
-        txtWelle.setX(50);
-        txtWelle.setY(50);
+        // --- LINKE SEITE (Rot) ---
+        wellenText = new Text();
+        wellenText.setFont(Font.font("Arial", 24));
+        wellenText.setFill(Color.RED);
+        wellenText.setTranslateX(50);
+        wellenText.setTranslateY(50);
 
-        // 2. Zombie Text
-        txtZombies = new Text();
-        txtZombies.setFont(Font.font("Arial", 24));
-        txtZombies.setFill(Color.RED);
-        txtZombies.setX(50);
-        txtZombies.setY(90);
+        zombieText = new Text();
+        zombieText.setFont(Font.font("Arial", 24));
+        zombieText.setFill(Color.RED);
+        zombieText.setTranslateX(50);
+        zombieText.setTranslateY(90);
 
-        // 3. Lebensanzeige (Herzen)
-        txtLeben = new Text();
-        txtLeben.setFont(Font.font("Arial", 26));
-        txtLeben.setFill(Color.RED);
-        txtLeben.setX(1650); 
-        txtLeben.setY(50);
+        // --- RECHTE SEITE (Rot) ---
+        lebenText = new Text();
+        lebenText.setFont(Font.font("Arial", 24));
+        lebenText.setFill(Color.RED);
+        lebenText.setTranslateX(1650); 
+        lebenText.setTranslateY(50);
 
-        // 4. NEU: Munitions-Text direkt unter den Leben
-        txtMunition = new Text();
-        txtMunition.setFont(Font.font("Arial", 24));
-        txtMunition.setFill(Color.ORANGE);
-        txtMunition.setX(1650);
-        txtMunition.setY(90);
+        munitionText = new Text();
+        munitionText.setFont(Font.font("Arial", 24));
+        munitionText.setFill(Color.RED);
+        munitionText.setTranslateX(1650);
+        munitionText.setTranslateY(90);
 
-        // 5. NEU: Visueller Nachlade-Balken (Rahmen)
-        nachladeBalkenHintergrund = new Rectangle(150, 15, Color.rgb(50, 50, 50, 0.8));
-        nachladeBalkenHintergrund.setX(1650);
-        nachladeBalkenHintergrund.setY(110);
-        nachladeBalkenHintergrund.setVisible(false); // Am Anfang unsichtbar
+        // Nachladebalken-Hintergrund
+        nachladeBalkenHintergrund = new Rectangle(150, 8, Color.web("#334155"));
+        nachladeBalkenHintergrund.setTranslateX(1650);
+        nachladeBalkenHintergrund.setTranslateY(110);
+        nachladeBalkenHintergrund.setVisible(false);
 
-        // 6. NEU: Der innere, sich füllende Balken
-        nachladeBalkenFortschritt = new Rectangle(0, 15, Color.ORANGE);
-        nachladeBalkenFortschritt.setX(1650);
-        nachladeBalkenFortschritt.setY(110);
-        nachladeBalkenFortschritt.setVisible(false);
+        // Nachladebalken-Füllung
+        nachladeBalkenFuellung = new Rectangle(0, 8, Color.YELLOW);
+        nachladeBalkenFuellung.setTranslateX(1650);
+        nachladeBalkenFuellung.setTranslateY(110);
+        nachladeBalkenFuellung.setVisible(false);
 
-        // Alle Elemente auf dem Screen platzieren
-        getGameScene().addUINodes(
-            txtWelle, txtZombies, txtLeben, 
-            txtMunition, nachladeBalkenHintergrund, nachladeBalkenFortschritt
+        // --- UNTEN IN DER MITTE (XP-Balken) ---
+        double balkenBreite = 600;
+        double balkenHoehe = 20;
+        double xPos = (1920 / 2.0) - (balkenBreite / 2.0);
+        double yPos = 1000;
+
+        Rectangle xpBalkenHintergrund = new Rectangle(balkenBreite, balkenHoehe, Color.web("#334155"));
+        xpBalkenHintergrund.setTranslateX(xPos);
+        xpBalkenHintergrund.setTranslateY(yPos);
+        xpBalkenHintergrund.setArcWidth(10);
+        xpBalkenHintergrund.setArcHeight(10);
+
+        xpBalkenFuellung = new Rectangle(0, balkenHoehe, Color.web("#22c55e"));
+        xpBalkenFuellung.setTranslateX(xPos);
+        xpBalkenFuellung.setTranslateY(yPos);
+        xpBalkenFuellung.setArcWidth(10);
+        xpBalkenFuellung.setArcHeight(10);
+
+        creditsText = new Text("Verfügbare Credits: 0");
+        creditsText.setFont(Font.font("Arial", 20));
+        creditsText.setFill(Color.RED);
+        creditsText.setTranslateX(xPos);
+        creditsText.setTranslateY(yPos - 10);
+
+        FXGL.getGameScene().addUINodes(
+            wellenText, zombieText, lebenText, munitionText, 
+            nachladeBalkenHintergrund, nachladeBalkenFuellung,
+            xpBalkenHintergrund, xpBalkenFuellung, creditsText
         );
     }
 
-    public void updateUI(int welle, int zombiesAnzahl) {
-        if (txtWelle != null) txtWelle.setText("Welle: " + welle);
-        if (txtZombies != null) txtZombies.setText("Zombies übrig: " + zombiesAnzahl);
-
-        var playerOptional = getGameWorld().getSingletonOptional(MainSettings.Type.PLAYER);
-        if (playerOptional.isPresent()) {
-            var player = playerOptional.get();
-
-            // Leben aktualisieren
-            if (txtLeben != null && player.hasComponent(HealthComponent.class)) {
-                int aktuelleLeben = player.getComponent(HealthComponent.class).getLeben();
-                String herzen = "";
-                for (int i = 0; i < aktuelleLeben; i++) {
-                    herzen += "❤ ";
-                }
-                txtLeben.setText("Leben: " + herzen);
+    // FIX: Die Munitionsdaten werden jetzt direkt als fertige Werte hier reingereicht!
+    public void updateUI(int welle, int lebendeZombies, int leben, int aktuelleSchuesse, int maxMunition, boolean amNachladen, double nachladeFortschritt, int aktuelleXP, int benoetigteXP, int credits) {
+        if (wellenText != null) wellenText.setText("Welle: " + welle);
+        if (zombieText != null) zombieText.setText("Zombies übrig: " + lebendeZombies);
+        
+        if (lebenText != null) {
+            String herzenSymbole = "";
+            for (int i = 0; i < leben; i++) {
+                herzenSymbole += "♥ ";
             }
-
-            // DYNAMISCHE MUNITIONS- UND NACHLADE-ANZEIGE
-            if (player.hasComponent(AttackComponent.class)) {
-                AttackComponent atk = player.getComponent(AttackComponent.class);
-
-                if (atk.istAmNachladen()) {
-                    // Während des Nachladens Text ändern und Balken einblenden
-                    if (txtMunition != null) txtMunition.setText("Lade nach...");
-                    
-                    if (nachladeBalkenHintergrund != null && nachladeBalkenFortschritt != null) {
-                        nachladeBalkenHintergrund.setVisible(true);
-                        nachladeBalkenFortschritt.setVisible(true);
-                        
-                        // Balken-Breite basierend auf dem Fortschritt (0.0 bis 1.0) berechnen
-                        nachladeBalkenFortschritt.setWidth(150 * atk.getNachladeFortschritt());
-                    }
-                } else {
-                    // Normaler Zustand: Munition anzeigen, Balken verstecken
-                    if (txtMunition != null) {
-                        txtMunition.setText("Munition: " + atk.getAktuelleMunition() + " / " + atk.getMaxMagazin());
-                    }
-                    if (nachladeBalkenHintergrund != null && nachladeBalkenFortschritt != null) {
-                        nachladeBalkenHintergrund.setVisible(false);
-                        nachladeBalkenFortschritt.setVisible(false);
-                    }
-                }
+            lebenText.setText("Leben: " + herzenSymbole);
+        }
+        
+        // Munitionsanzeige setzen
+        if (munitionText != null) {
+            munitionText.setText("Schuss: " + aktuelleSchuesse + " / " + maxMunition);
+        }
+        
+        // Nachladebalken ein- oder ausblenden
+        if (nachladeBalkenHintergrund != null && nachladeBalkenFuellung != null) {
+            if (amNachladen) {
+                nachladeBalkenHintergrund.setVisible(true);
+                nachladeBalkenFuellung.setVisible(true);
+                nachladeBalkenFuellung.setWidth(150 * nachladeFortschritt);
+            } else {
+                nachladeBalkenHintergrund.setVisible(false);
+                nachladeBalkenFuellung.setVisible(false);
             }
+        }
+        
+        if (creditsText != null) creditsText.setText("Verfügbare Credits: " + credits);
+
+        if (xpBalkenFuellung != null && benoetigteXP > 0) {
+            double prozent = (double) aktuelleXP / benoetigteXP;
+            if (prozent > 1.0) prozent = 1.0;
+            xpBalkenFuellung.setWidth(600 * prozent);
         }
     }
 }
