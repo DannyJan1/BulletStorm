@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://apache.org" 
+         xmlns:xsi="http://w3.org" 
+         xsi:schemaLocation="http://apache.org http://apache.org">
+    
+    <modelVersion>4.0.0</modelVersion>
+    
+    <!-- Projekt-Identifikation -->
+    <groupId>dannyundjan.bulletstorm</groupId>
+    <artifactId>BulletStorm</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+    
+    <!-- Eigenschaften (Java-Version) -->
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+    </properties>
+    
+    <!-- Bibliotheken (FXGL Framework) -->
+    <dependencies>
+        <dependency>
+            <groupId>com.github.almasb</groupId>
+            <artifactId>fxgl</artifactId>
+            <version>17.3</version>
+        </dependency>
+    </dependencies>
+    
+    <!-- Build-Plugins und Start-Konfiguration -->
+    <build>
+        <plugins>
+            <!-- Compiler Plugin -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.8.1</version>
+                <configuration>
+                    <release>17</release>
+                </configuration>
+            </plugin>
+            
+            <!-- JavaFX Plugin mit korrekter Hauptklasse -->
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <version>0.0.8</version>
+                <configuration>
+                    <mainClass>dannyundjan.bulletstorm/dannyundjan.bulletstorm.MainSettings</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
