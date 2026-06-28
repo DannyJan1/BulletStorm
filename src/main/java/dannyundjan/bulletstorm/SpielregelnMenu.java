@@ -76,5 +76,8 @@ public class SpielregelnMenu extends SubScene {
     }
 
     public void anzeigen()  { FXGL.getSceneService().pushSubScene(this); }
-    public void schliessen() { FXGL.getSceneService().popSubScene(); }
+    public void schliessen() {
+        FXGL.getSceneService().popSubScene();
+        new MainMenu().anzeigen();
+    }
 }

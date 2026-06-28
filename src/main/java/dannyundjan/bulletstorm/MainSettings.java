@@ -5,6 +5,7 @@ import com.almasb.fxgl.app.GameSettings;
 import static com.almasb.fxgl.dsl.FXGL.*;
 import com.almasb.fxgl.entity.Entity;
 import com.almasb.fxgl.input.UserAction;
+import javafx.geometry.Point2D;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.paint.Color;
@@ -29,11 +30,10 @@ public class MainSettings extends GameApplication {
     private CurrencyManager currencyManager;
     private UpgradeSystem upgradeSystem;
     private ShopManager shopManager;
+    private AnimationManager animManager;
 
-    private boolean shopOffen      = false;
-    private ShopMenu aktuellerShop = null;
+    private boolean shopOffen = false;
     private boolean inventoryOffen = false;
-    private InventoryMenu aktuellesInventory = null;
     private boolean istErsterStart = true;
     private static boolean inputEingerichtet = false;
 
@@ -42,19 +42,12 @@ public class MainSettings extends GameApplication {
     public void setShopOffen(boolean b)    { this.shopOffen = b; }
     public void setInventoryOffen(boolean b) { this.inventoryOffen = b; }
 
-    /**
-     * FIX: Prüft, ob der Spieler aktuell normal agieren darf.
-     * Wenn ein Menü offen oder der Spieler tot ist, werden die Inputs blockiert.
-     */
     private boolean darfAgieren() {
         if (player == null || !player.isActive()) return false;
         if (shopOffen || inventoryOffen) return false;
-        
-        // Wenn der Spieler eine HealthComponent hat, prüfen wir, ob er tot ist
         if (player.hasComponent(HealthComponent.class)) {
             return !player.getComponent(HealthComponent.class).istTot();
         }
-        
         return true;
     }
 
@@ -72,39 +65,35 @@ public class MainSettings extends GameApplication {
 
     @Override
     protected void initInput() {
-        // Bewegung mit integrierter Sicherheitsabfrage
         onKey(KeyCode.D, () -> { if(darfAgieren()) bewegeSpieler( SPIELER_SPEED, 0); });
         onKey(KeyCode.A, () -> { if(darfAgieren()) bewegeSpieler(-SPIELER_SPEED, 0); });
         onKey(KeyCode.W, () -> { if(darfAgieren()) bewegeSpieler(0, -SPIELER_SPEED); });
         onKey(KeyCode.S, () -> { if(darfAgieren()) bewegeSpieler(0,  SPIELER_SPEED); });
 
-        // Manuelles Nachladen
         onKeyDown(KeyCode.R, () -> {
             if (darfAgieren() && player.hasComponent(AttackComponent.class)) {
                 player.getComponent(AttackComponent.class).starteNachladen();
             }
         });
 
-        // Schießen mit Linksklick
         onBtn(MouseButton.PRIMARY, () -> {
             if (darfAgieren() && player.hasComponent(AttackComponent.class)) {
                 player.getComponent(AttackComponent.class).schiessen();
             }
         });
 
-        // ESC öffnet das Hauptmenü (darf immer gedrückt werden)
         onKeyDown(KeyCode.ESCAPE, () -> new MainMenu().anzeigen());
 
-        // F = Schockwelle zünden
         onKeyDown(KeyCode.F, () -> {
             if (!darfAgieren()) return;
-            if (upgradeSystem == null || !upgradeSystem.hatSchockwelle() || !upgradeSystem.istSchockwelleBereit()) return;
+            if (!upgradeSystem.hatSchockwelle() || !upgradeSystem.istSchockwelleBereit()) return;
 
             upgradeSystem.starteSchockwelleCooldown();
+            animManager.schockwelleAnimieren();
 
             getGameWorld().getEntitiesByType(Type.ZOMBIE).forEach(zombie -> {
                 if (zombie.getPosition().distance(player.getPosition()) < 400) {
-                    javafx.geometry.Point2D richtung =
+                    Point2D richtung =
                             zombie.getPosition().subtract(player.getPosition()).normalize();
                     zombie.translate(richtung.multiply(250));
 
@@ -135,7 +124,6 @@ public class MainSettings extends GameApplication {
         getGameScene().setBackgroundColor(Color.web("#D3D3D3"));
 
         GameOverMenu.zuruecksetzen();
-
         if (enemiesManager != null) enemiesManager.reset();
 
         currencyManager = new CurrencyManager();
@@ -144,20 +132,14 @@ public class MainSettings extends GameApplication {
         shopOffen       = false;
         inventoryOffen  = false;
 
-        player = entityBuilder()
-                .type(Type.PLAYER)
-                .at(1920 / 2.0 - 25, 1080 / 2.0 - 25)
-                .viewWithBBox(new Rectangle(50, 50, Color.BLUE))
-                .collidable()
-                .with(new AttackComponent(upgradeSystem))
-                .with(new HealthComponent(this, upgradeSystem))
-                .buildAndAttach();
+        player = GameInitializer.createPlayer(upgradeSystem, this);
+        animManager = new AnimationManager(getGameScene(), player);
 
         enemiesManager = new Enemies(this);
         enemiesManager.startSpawner();
 
         uiManager = new UI();
-        runOnce(() -> uiManager.initUI(), Duration.seconds(0.1));
+        GameInitializer.initUIAsync(uiManager);
 
         if (!inputEingerichtet) {
             inputEingerichtet = true;
@@ -167,9 +149,8 @@ public class MainSettings extends GameApplication {
                     if (player.hasComponent(HealthComponent.class)
                             && player.getComponent(HealthComponent.class).istTot()) return;
                     if (!shopOffen) {
-                        shopOffen    = true;
-                        aktuellerShop = new ShopMenu(MainSettings.this, currencyManager, upgradeSystem, shopManager);
-                        aktuellerShop.anzeigen();
+                        shopOffen = true;
+                        new ShopMenu(MainSettings.this, currencyManager, upgradeSystem, shopManager).anzeigen();
                     }
                 }
             }, KeyCode.E);
@@ -180,9 +161,8 @@ public class MainSettings extends GameApplication {
                     if (player.hasComponent(HealthComponent.class)
                             && player.getComponent(HealthComponent.class).istTot()) return;
                     if (!inventoryOffen) {
-                        inventoryOffen     = true;
-                        aktuellesInventory = new InventoryMenu(MainSettings.this, upgradeSystem, currencyManager);
-                        aktuellesInventory.anzeigen();
+                        inventoryOffen = true;
+                        new InventoryMenu(MainSettings.this, upgradeSystem, currencyManager).anzeigen();
                     }
                 }
             }, KeyCode.Q);
@@ -196,39 +176,7 @@ public class MainSettings extends GameApplication {
 
     @Override
     protected void initPhysics() {
-        onCollisionBegin(Type.PLAYER, Type.ZOMBIE, (p, zombie) -> {
-            if (p.hasComponent(HealthComponent.class)) {
-                HealthComponent hp = p.getComponent(HealthComponent.class);
-                if (!hp.istTot()) hp.schadenZufuegen(1);
-            }
-        });
-
-        onCollisionBegin(Type.BULLET, Type.ZOMBIE, (bullet, zombie) -> {
-            boolean piercing = bullet.hasComponent(BulletComponent.class)
-                    && bullet.getComponent(BulletComponent.class).istPiercing();
-            if (!piercing) bullet.removeFromWorld();
-
-            int aktuellesLeben = (Integer) zombie.getPropertyOptional("leben").orElse(1);
-            aktuellesLeben -= upgradeSystem.getWaffenSchaden();
-
-            if (aktuellesLeben <= 0) {
-                zombie.removeFromWorld();
-
-                if (Math.random() < 0.7) {
-                    currencyManager.xpHinzufuegen(25);
-                }
-                enemiesManager.zombieGetoetet();
-            } else {
-                zombie.setProperty("leben", aktuellesLeben);
-                if (!zombie.getViewComponent().getChildren().isEmpty()) {
-                    Rectangle zView = (Rectangle) zombie.getViewComponent().getChildren().get(0);
-                    zView.setFill(Color.DARKRED);
-                    runOnce(() -> { if (zombie.isActive()) zView.setFill(Color.RED); }, Duration.seconds(0.1));
-                }
-            }
-        });
-
-        onCollisionBegin(Type.BULLET, Type.WALL, (bullet, wall) -> bullet.removeFromWorld());
+        PhysicsController.registerCollisions(this, upgradeSystem, currencyManager, enemiesManager, animManager);
     }
 
     @Override
